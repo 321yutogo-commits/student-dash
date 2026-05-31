@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student App - Phase 3</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4A90E2">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f4f7f6; --text-color: #333; --card-bg: #fff;
+            --primary: #4A90E2; --danger: #FF5252; --border: #e0e0e0;
+            --math-color: #FF7043; --eng-color: #42A5F5; --sci-color: #66BB6A;
+        }
+        body.dark-mode {
+            --bg-color: #121212; --text-color: #e0e0e0; --card-bg: #1e1e1e; --border: #333;
+        }
+        * { box-sizing: border-box; transition: background-color 0.3s, color 0.3s; }
+        body { font-family: sans-serif; background: var(--bg-color); color: var(--text-color); margin: 0; padding: 20px; }
+        
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .icon-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-color); }
+        
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; }
+        .tab-btn { flex: 1; padding: 10px; text-align: center; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: bold; color: var(--text-color); }
+        .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid var(--border); margin-bottom: 20px; }
+        h2 { margin-top: 0; font-size: 1.2rem; }
+
+        /* 設定モーダル (ポップアップ) */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: var(--card-bg); padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; position: relative; }
+        .close-modal { position: absolute; top: 15px; right: 15px; cursor: pointer; font-size: 1.2rem; }
+        .setting-group { margin-bottom: 15px; }
+        .setting-group label { display: block; font-weight: bold; margin-bottom: 5px; }
+        
+        .google-btn { background: white; color: #757575; border: 1px solid #ccc; padding: 10px; width: 100%; border-radius: 6px; cursor: pointer; font-weight: bold; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        
+        .input-group { display: flex; gap: 10px; margin-bottom: 10px; }
+        input, select { padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-color); color: var(--text-color); flex: 1; width: 100%; }
+        button.action-btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; }
+        
+        /* カレンダーとタスクの簡易CSS（Phase 2から流用） */
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; margin-top: 10px; }
+        .calendar-day { padding: 15px 5px; background: var(--bg-color); border-radius: 6px; }
+        .task-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1 id="appTitle">Student Dash</h1>
+        <button class="icon-btn" onclick="toggleSettings()">⚙️</button>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('dash')" id="tabDashStr">ダッシュボード</button>
+        <button class="tab-btn" onclick="switchTab('cal')" id="tabCalStr">カレンダー</button>
+        <button class="tab-btn" onclick="switchTab('grades')" id="tabGradeStr">成績推移</button>
+    </div>
+
+    <div id="tab-dash" class="tab-content active">
+        <div class="card">
+            <h2 id="taskListTitle">🔥 Priority List</h2>
+            <div id="taskList"></div>
+        </div>
+    </div>
+
+    <div id="tab-cal" class="tab-content">
+        <div class="card">
+            <h2 id="calendarTitle">カレンダー (今月)</h2>
+            <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+    </div>
+
+    <div id="tab-grades" class="tab-content">
+        <div class="card">
+            <h2 id="chartTitle">📊 科目別・成績推移</h2>
+            <canvas id="gradeChart"></canvas>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-content">
+            <span class="close-modal" onclick="toggleSettings()">✖</span>
+            <h2 id="settingsTitle">設定</h2>
+            
+            <div class="setting-group">
+                <button class="google-btn" onclick="mockGoogleLogin()">
+                    <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="Google" width="20">
+                    <span id="loginStr">Googleでログイン</span>
+                </button>
+            </div>
+
+            <div class="setting-group">
+                <label id="langLabel">言語 (Language)</label>
+                <select id="langSelect" onchange="applySettings()">
+                    <option value="ja">日本語</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+
+            <div class="setting-group">
+                <label id="themeLabel">テーマ (Theme)</label>
+                <select id="themeSelect" onchange="applySettings()">
+                    <option value="light">ライトモード</option>
+                    <option value="dark">ダークモード</option>
+                </select>
+            </div>
+
+            <div class="setting-group">
+                <label id="targetLabel">全科目の目標点 (Target Score)</label>
+                <input type="number" id="targetScore" placeholder="80" min="0" max="100" onchange="applySettings()">
+            </div>
+            
+            <button class="action-btn" onclick="toggleSettings()" id="saveBtnStr">閉じる</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. アプリの状態とデータ ---
+        let userSettings = JSON.parse(localStorage.getItem('app_settings')) || {
+            lang: 'ja', theme: 'light', targetScore: 80
+        };
+        
+        let grades = JSON.parse(localStorage.getItem('app_grades')) || [
+            { month: '2026-04', math: 65, eng: 70, sci: 60 },
+            { month: '2026-05', math: 75, eng: 72, sci: 68 }
+        ];
+
+        let chartInstance = null;
+
+        // --- 2. 翻訳データ (多言語対応辞書) ---
+        const dict = {
+            ja: {
+                appTitle: "Student Dash", tabDash: "ダッシュボード", tabCal: "カレンダー", tabGrade: "成績推移",
+                settings: "設定", login: "Googleでログイン", langLabel: "言語 (Language)",
+                themeLabel: "テーマ", targetLabel: "目標点", saveBtn: "閉じる",
+                taskListTitle: "🔥 Priority List", calendarTitle: "カレンダー", chartTitle: "📊 科目別・成績推移"
+            },
+            en: {
+                appTitle: "Student Dash", tabDash: "Dashboard", tabCal: "Calendar", tabGrade: "Grades",
+                settings: "Settings", login: "Login with Google", langLabel: "Language",
+                themeLabel: "Theme", targetLabel: "Target Score", saveBtn: "Close",
+                taskListTitle: "🔥 Priority List", calendarTitle: "Calendar", chartTitle: "📊 Grade Tracker"
+            }
+        };
+
+        // --- 3. 設定の適用とUIの更新 ---
+        function applySettings() {
+            // 入力値を取得して保存
+            userSettings.lang = document.getElementById('langSelect').value;
+            userSettings.theme = document.getElementById('themeSelect').value;
+            userSettings.targetScore = document.getElementById('targetScore').value || 80;
+            localStorage.setItem('app_settings', JSON.stringify(userSettings));
+
+            // テーマの適用
+            if(userSettings.theme === 'dark') document.body.classList.add('dark-mode');
+            else document.body.classList.remove('dark-mode');
+
+            // 翻訳の適用
+            const t = dict[userSettings.lang];
+            document.getElementById('appTitle').innerText = t.appTitle;
+            document.getElementById('tabDashStr').innerText = t.tabDash;
+            document.getElementById('tabCalStr').innerText = t.tabCal;
+            document.getElementById('tabGradeStr').innerText = t.tabGrade;
+            document.getElementById('settingsTitle').innerText = t.settings;
+            document.getElementById('loginStr').innerText = t.login;
+            document.getElementById('langLabel').innerText = t.langLabel;
+            document.getElementById('themeLabel').innerText = t.themeLabel;
+            document.getElementById('targetLabel').innerText = t.targetLabel;
+            document.getElementById('saveBtnStr').innerText = t.saveBtn;
+            document.getElementById('taskListTitle').innerText = t.taskListTitle;
+            document.getElementById('calendarTitle').innerText = t.calendarTitle;
+            document.getElementById('chartTitle').innerText = t.chartTitle;
+
+            renderChart(); // 目標点やテーマが変わったのでグラフを再描画
+        }
+
+        // 初期化処理
+        function initApp() {
+            document.getElementById('langSelect').value = userSettings.lang;
+            document.getElementById('themeSelect').value = userSettings.theme;
+            document.getElementById('targetScore').value = userSettings.targetScore;
+            applySettings();
+            
+            // カレンダーとタスクのダミー描画（Phase 2のコードを簡易実行）
+            document.getElementById('taskList').innerHTML = '<div class="task-item">数学の課題 (2026-06-02)</div>';
+            for(let i=1; i<=30; i++) document.getElementById('calendarGrid').innerHTML += `<div class="calendar-day">${i}</div>`;
+        }
+
+        // モーダルの開閉
+        function toggleSettings() {
+            document.getElementById('settingsModal').classList.toggle('active');
+        }
+
+        function mockGoogleLogin() {
+            alert(userSettings.lang === 'ja' 
+                ? 'GoogleログインはStep 4のFirebase連携で本格実装します！' 
+                : 'Google Login will be implemented in Step 4 with Firebase!');
+        }
+
+        // タブ切り替え
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+        }
+
+        // --- 4. 成績グラフ (目標点ライン追加版) ---
+        function renderChart() {
+            const ctx = document.getElementById('gradeChart').getContext('2d');
+            const isDark = userSettings.theme === 'dark';
+            const gridColor = isDark ? '#444' : '#e0e0e0';
+            const textColor = isDark ? '#e0e0e0' : '#333';
+
+            if (chartInstance) chartInstance.destroy();
+
+            const labels = grades.map(g => g.month);
+            // 目標点のフラットなデータ配列を作る
+            const targetData = labels.map(() => userSettings.targetScore);
+
+            const mathLabel = userSettings.lang === 'ja' ? '数学' : 'Math';
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '🎯 Target', data: targetData, borderColor: '#FF5252', borderDash: [5, 5], tension: 0, fill: false, pointRadius: 0 },
+                        { label: mathLabel, data: grades.map(g => g.math), borderColor: '#FF7043', tension: 0.3, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: textColor } },
+                        x: { grid: { color: gridColor }, ticks: { color: textColor } }
+                    },
+                    plugins: { legend: { labels: { color: textColor } } }
+                }
+            });
+        }
+
+        // --- 5. Service Workerの登録 (PWAの要) ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(reg => console.log('ServiceWorker registered!', reg.scope))
+                    .catch(err => console.log('ServiceWorker failed.', err));
+            });
+        }
+
+        initApp();
+    </script>
+</body>
+</html>

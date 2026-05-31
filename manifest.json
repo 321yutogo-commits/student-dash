@@ -1,0 +1,17 @@
+{
+  "name": "Student Dashboard",
+  "short_name": "StuDash",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#4A90E2",
+  "description": "Offline-capable student task and grade manager.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3135/3135810.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
